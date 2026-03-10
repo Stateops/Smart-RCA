@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <title>Selangor Smart RCA — Web (v2)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --selangor-red:#d0021b; /* boleh ubah jika perlu */
+      --selangor-yellow:#ffd100; /* boleh ubah jika perlu */
+      --ink:#111; --muted:#666; --panel:#fff; --border:#e5e9f2; --bg:#f7f9fb;
+      --btn:#0a5bd3; --btn-ink:#fff; --badge-bg:#e8eefc; --badge-ink:#113f9f;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+    header{color:#fff;padding:12px 16px;background:linear-gradient(90deg,var(--selangor-red),var(--selangor-yellow));}
+    .brandbar{display:flex;align-items:center;gap:12px;justify-content:space-between}
+    .brand-left, .brand-right{display:flex;align-items:center;gap:10px}
+    .brand-title{display:flex;flex-direction:column;gap:2px}
+    .brand-title h1{margin:0;font-size:20px;line-height:1.1}
+    .brand-title small{opacity:.9}
+    .brand-logos img{height:36px;object-fit:contain;background:#fff;border-radius:6px;padding:4px}
+    main{padding:16px 20px}
+    footer{padding:12px 20px;color:var(--muted)}
+    code{background:#eef;padding:2px 6px;border-radius:4px}
+    button{background:var(--btn);color:var(--btn-ink);border:none;border-radius:6px;padding:8px 14px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--btn);border:1px solid var(--btn)}
+    button:disabled{opacity:.4;cursor:not-allowed}
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;margin:12px 0}
+    .grid{display:grid;gap:12px}
+    @media(min-width:900px){.grid-2{grid-template-columns:2fr 1fr}}
+    .hint{margin-top:8px;color:#555;font-size:12px}
+    .summary-box{background:#f0f7ff;border:1px solid #cfe2ff;padding:10px;border-radius:8px;margin-top:10px}
+    .actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+    #previewContainer{max-height:360px;overflow:auto;border:1px solid var(--border);margin-top:10px;border-radius:8px;background:#fff}
+    table{width:100%;border-collapse:collapse}
+    thead{position:sticky;top:0;background:#fafcff;z-index:1}
+    th,td{padding:6px 8px;border-bottom:1px solid #eee;font-size:12.5px;vertical-align:top}
+    th{text-align:left}
+    details{margin-top:6px}
+    .ok{color:#107c10}
+    .warn{color:#d83b01}
+    .badge{display:inline-block;background:var(--badge-bg);color:var(--badge-ink);padding:2px 8px;border-radius:999px;font-size:12px;margin-left:8px}
+    .uploader{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .logo-preview{display:flex;align-items:center;gap:8px}
+    .logo-preview img{height:36px;object-fit:contain;background:#fff;border-radius:6px;padding:4px;border:1px solid var(--border)}
+    .stat{display:flex;align-items:center;gap:8px}
+    .bar{height:10px;background:linear-gradient(90deg,var(--selangor-red),var(--selangor-yellow));border-radius:6px}
+    .stack{display:flex;flex-direction:column;gap:6px}
+    .top-branches table th,.top-branches table td{font-size:12.5px}
+    .top-branches .mini{min-width:140px}
+    .color-swatches{display:flex;gap:8px;align-items:center}
+    .swatch{width:16px;height:16px;border-radius:4px;border:1px solid #0001}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brandbar">
+      <div class="brand-left">
+        <div class="brand-logos">
+          <img id="imgPos" alt="Pos Malaysia Logo" title="Pos Malaysia" />
+        </div>
+        <div class="brand-title">
+          <h1>Selangor Smart RCA — Web</h1>
+          <small>Ikut turutan & berhenti pada padanan pertama (Final Priority Logic)</small>
+        </div>
+      </div>
+      <div class="brand-right">
+        <div class="brand-logos"><img id="imgFlag" alt="Bendera Selangor" title="Selangor" /></div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel grid grid-2">
+      <div>
+        <h2>1) Muat naik CSV</h2>
+        <input type="file" id="fileInput" accept=".csv" />
+        <div class="actions">
+          <button id="btnProcess" disabled>Proses</button>
+          <button id="btnDownload" disabled>Muat turun CSV ber‑RCA</button>
+        </div>
+        <div class="hint">
+          <strong>Medan minimum:</strong>
+          <code>Reference Number</code>, <code>Acceptance Date</code>, <code>Destination PPL Controller</code>, <code>hip_date</code>, <code>hop_date</code>, <code>SIP Date Time</code>, <code>Exception</code>, <code>Default Delivery Date</code>, <code>Delivery DateTime</code>.
+          <br>Format: <code>dd-mm-yy</code> atau <code>dd-mm-yy HH:MM</code>. “Acceptance vs SIP” banding <em>tarikh sahaja</em>; HIP/HOP/SIP/Delivery lain guna <em>masa penuh</em>.
+        </div>
+        <details>
+          <summary>Info peraturan (ringkas)</summary>
+          <ol>
+            <li><b>Serahan Tempatan (R1)</b> — <code>DATE(Acceptance)==DATE(SIP)</code>.</li>
+            <li><b>Delay In Delivery (R2)</b>
+              <ul>
+                <li>2A: <code>DATE(SIP)=D+1</code> & <code>DATE(Delivery)≥D+2</code></li>
+                <li>2B: <code>HIP tiada</code> & <code>HOP &lt; D+1 06:00</code></li>
+                <li>2C: <code>HIP &lt; 06:00</code> & <code>HOP &lt; 06:00</code> (D+1)</li>
+              </ul>
+            </li>
+            <li><b>Missort (R3)</b> — <code>Exception</code> mengandungi “missort”.</li>
+            <li><b>Delay From Origin (R4)</b> — <code>HIP &gt; D+1 06:00</code>.</li>
+            <li><b>Delay In IPC / Hub (R5)</b> — <code>HIP ∈ [D0, D+1 05:00)</code> & <code>HOP ≥ D+1 06:00</code>.</li>
+            <li><b>Scanning Issue at IPC (R6)</b> — <code>HOP tiada</code> & <code>DATE(SIP) ≥ D+2</code>.</li>
+            <li><b>Others (R7)</b> — jika tiada peraturan padan.</li>
+          </ol>
+        </details>
+      </div>
+      <div>
+        <h2>Branding & Tema Selangor</h2>
+        <div class="uploader">
+          <div class="stack">
+            <label>Logo Pos Malaysia: <input type="file" id="upPos" accept="image/*"></label>
+            <div class="logo-preview"><img id="prevPos" alt="Pos Malaysia"/></div>
+          </div>
+          <div class="stack">
+            <label>Bendera Selangor: <input type="file" id="upFlag" accept="image/*"></label>
+            <div class="logo-preview"><img id="prevFlag" alt="Bendera Selangor"/></div>
+          </div>
+        </div>
+        <div class="hint">Jika tiada fail imej, ruangan akan kosong. Warna tema:
+          <span class="color-swatches">
+            <span class="swatch" style="background:var(--selangor-red)"></span>
+            <span class="swatch" style="background:var(--selangor-yellow)"></span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2) Ringkasan & Pratonton</h2>
+      <div id="summary" class="summary-box">Sila upload & klik <b>Proses</b>.</div>
+      <div id="previewContainer"><table id="previewTable"></table></div>
+    </section>
+
+    <section class="panel top-branches">
+      <h2>3) Top Branch Contributor</h2>
+      <div class="actions">
+        <label>Kategori RCA:
+          <select id="selCategory"><option value="Delay In Delivery">Delay In Delivery</option></select>
+        </label>
+        <label>Top N:
+          <select id="selTopN"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+        </label>
+        <button id="btnExportTop" class="ghost" disabled>Muat turun Top Branch (CSV)</button>
+      </div>
+      <div id="topBranchesContainer" class="stack" style="margin-top:10px"></div>
+      <div class="hint">Senarai ini menunjukkan cawangan penyumbang tertinggi mengikut kategori RCA terpilih (bilangan dan % daripada jumlah kategori tersebut).</div>
+    </section>
+  </main>
+
+  <footer>
+    <small>© 2026 Selangor Ops — Proses di pelayar (client‑side). Tiada data dihantar ke pelayan. Acceptance vs SIP banding tarikh sahaja; HIP/HOP/SIP/Delivery lain guna datetime penuh.</small>
+  </footer>
+
+  <!-- CSV parser (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    // ====== ELEMENTS ======
+    const fileInput   = document.getElementById('fileInput');
+    const btnProcess  = document.getElementById('btnProcess');
+    const btnDownload = document.getElementById('btnDownload');
+    const summaryDiv  = document.getElementById('summary');
+    const previewTbl  = document.getElementById('previewTable');
+    const selCategory = document.getElementById('selCategory');
+    const selTopN     = document.getElementById('selTopN');
+    const topWrap     = document.getElementById('topBranchesContainer');
+    const btnExportTop= document.getElementById('btnExportTop');
+
+    const imgPos  = document.getElementById('imgPos');
+    const imgFlag = document.getElementById('imgFlag');
+    const upPos   = document.getElementById('upPos');
+    const upFlag  = document.getElementById('upFlag');
+    const prevPos = document.getElementById('prevPos');
+    const prevFlag= document.getElementById('prevFlag');
+
+    let outputRows = [];   // hasil akhir (dengan RCA)
+    let originalHdr = [];  // simpan susunan lajur asal untuk eksport
+
+    // ====== IMAGE UPLOAD (LOGO & FLAG) ======
+    function bindImageUpload(inputEl, imgEl1, imgEl2){
+      inputEl.addEventListener('change', ()=>{
+        const f = inputEl.files?.[0]; if(!f) return;
+        const r = new FileReader();
+        r.onload = e => { imgEl1.src = e.target.result; imgEl2.src = e.target.result; };
+        r.readAsDataURL(f);
+      });
+    }
+    bindImageUpload(upPos,  imgPos,  prevPos);
+    bindImageUpload(upFlag, imgFlag, prevFlag);
+
+    // ====== FILE EVENTS ======
+    fileInput.addEventListener('change', () => {
+      btnProcess.disabled = !fileInput.files?.length;
+      btnDownload.disabled = true;
+      btnExportTop.disabled = true;
+      summaryDiv.innerHTML = 'Fail dipilih. Klik <b>Proses</b> untuk mula.';
+      previewTbl.innerHTML = '';
+      topWrap.innerHTML = '';
+    });
+
+    // ====== PROCESS CSV ======
+    btnProcess.addEventListener('click', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (res) => {
+          if (!res.data || !res.data.length) { showWarn('CSV kosong atau tidak sah.'); return; }
+          const rows = res.data.map(normalizeRow);
+          originalHdr = Object.keys(rows[0] || {});
+          const required = ['Reference Number','Acceptance Date','Destination PPL Controller','hip_date','hop_date','SIP Date Time','Exception','Default Delivery Date','Delivery DateTime'];
+          const missing = required.filter(col => !(col in rows[0]));
+          if (missing.length) { showWarn('Medan wajib tiada: ' + missing.map(c => '<code>'+c+'</code>').join(', ')); return; }
+          outputRows = processRows(rows);
+          renderPreview(outputRows.slice(0, 100));
+          renderSummary(outputRows);
+          populateCategories(outputRows);
+          renderTopBranches();
+          btnDownload.disabled = false;
+          btnExportTop.disabled = false;
+        }
+      });
+    });
+
+    // ====== EXPORT PROCESSED CSV ======
+    btnDownload.addEventListener('click', () => {
+      if (!outputRows.length) return;
+      const addCols = ['RCA breakdown','Rule Matched'];
+      const exportHdr = [...originalHdr.filter(h => h !== 'RCA breakdown' && h !== 'Rule Matched'), ...addCols];
+      const data = outputRows.map(r => { const o={}; exportHdr.forEach(k => o[k] = r[k] ?? ''); return o; });
+      const csv = Papa.unparse({fields: exportHdr, data});
+      downloadText(csv, 'rca_with_breakdown.csv');
+    });
+
+    // ====== TOP BRANCH EXPORT ======
+    btnExportTop.addEventListener('click', ()=>{
+      const {rows, cat, totalCat} = computeTopBranches();
+      const header = ['Destination PPL Controller','Count','Percent_of_'+cat.replaceAll(' ','_')];
+      const data = rows.map(r => ({ 'Destination PPL Controller': r.name, 'Count': r.count, [header[2]]: r.pct.toFixed(2) }));
+      const csv = Papa.unparse({fields: header, data});
+      downloadText(csv, 'top_branches_'+cat.replaceAll(' ','_')+'.csv');
+    });
+
+    function downloadText(text, filename){
+      const blob = new Blob(['\ufeff'+text], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // ====== RENDER HELPERS ======
+    function showWarn(msg){ summaryDiv.innerHTML = '<span class="warn">⚠️ ' + msg + '</span>'; }
+    function normalizeRow(r){ const out={}; Object.keys(r).forEach(k=>{ const key=(k||'').trim(); out[key]=(r[k]??'').toString().trim();}); return out; }
+
+    function toDate(dstr){ if(!dstr) return null; const s=dstr.replace(/\s+/g,' ').trim(); const [datePart, timePart]=s.split(' '); if(!datePart) return null; const [dd,mm,yy]=datePart.split('-').map(x=>parseInt(x,10)); if(!dd||!mm||isNaN(yy)) return null; const yyyy=(yy<100?2000+yy:yy); let hh=0,mi=0; if(timePart){ const [h,m]=timePart.split(':'); hh=parseInt(h??'0',10)||0; mi=parseInt(m??'0',10)||0;} return new Date(yyyy,mm-1,dd,hh,mi,0,0); }
+    function floorDate(d){ return d?new Date(d.getFullYear(), d.getMonth(), d.getDate()):null; }
+    function addDays(d,n){ const x=new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+    function addHours(d,n){ const x=new Date(d.getTime()); x.setHours(x.getHours()+n); return x; }
+
+    function classify(row){
+      const acc=toDate(row['Acceptance Date']); const hip=toDate(row['hip_date']); const hop=toDate(row['hop_date']); const sip=toDate(row['SIP Date Time']); const deliv=toDate(row['Delivery DateTime']); const exc=(row['Exception']||'').toLowerCase();
+      const accD=acc?floorDate(acc):null; const sipD=sip?floorDate(sip):null; const delivD=deliv?floorDate(deliv):null;
+      const D1=accD?addDays(accD,1):null; const D2=accD?addDays(accD,2):null; const D1_05=accD?addHours(addDays(accD,1),5):null; const D1_06=accD?addHours(addDays(accD,1),6):null;
+      if(accD && sipD && accD.getTime()===sipD.getTime()) return {rca:'Delay In Delivery (Serahan Tempatan)', rule:'R1'};
+      const c2a=(sipD && D1 && sipD.getTime()===D1.getTime()) && (delivD && D2 && delivD.getTime()>=D2.getTime());
+      const c2b=(!hip) && (hop && D1_06 && hop.getTime()<D1_06.getTime());
+      const c2c=(hip && D1_06 && hip.getTime()<D1_06.getTime()) && (hop && hop.getTime()<D1_06.getTime());
+      if(c2a||c2b||c2c) return {rca:'Delay In Delivery', rule:c2a?'R2-2A':(c2b?'R2-2B':'R2-2C')};
+      if(exc.includes('missort')) return {rca:'Missort', rule:'R3'};
+      if(hip && D1_06 && hip.getTime()>D1_06.getTime()) return {rca:'Delay From Origin', rule:'R4'};
+      const c5=(hip && accD && hip.getTime()>=accD.getTime() && D1_05 && hip.getTime()<D1_05.getTime()) && (hop && D1_06 && hop.getTime()>=D1_06.getTime());
+      if(c5) return {rca:'Delay In IPC / Hub', rule:'R5'};
+      const c6=(!hop) && (sipD && D2 && sipD.getTime()>=D2.getTime());
+      if(c6) return {rca:'Scanning Issue at IPC', rule:(!hip)?'R6-6A':'R6-6B'};
+      return {rca:'Others', rule:'R7'};
+    }
+
+    function processRows(rows){
+      const out=[]; const counts={};
+      rows.forEach(r=>{ const res=classify(r); const o={...r, 'RCA breakdown':res.rca, 'Rule Matched':res.rule}; out.push(o); counts[res.rca]=(counts[res.rca]||0)+1;});
+      return out;
+    }
+
+    function renderSummary(rows){
+      const total=rows.length; const counts={}; rows.forEach(r=>{ counts[r['RCA breakdown']]=(counts[r['RCA breakdown']]||0)+1; });
+      const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+      const html=sorted.map(([k,v])=>{ const pct=((v/total)*100).toFixed(2); return `<li>${k}: <b>${v}</b> <span class="badge">${pct}%</span></li>`; }).join('');
+      summaryDiv.innerHTML=`<div class="summary-box"><div><b>Ringkasan RCA (Total: ${total})</b></div><ul>${html}</ul><div class="hint">Nota: “Acceptance vs SIP” banding <em>tarikh</em> sahaja; semakan HIP/HOP/SIP/Delivery lain guna <em>masa penuh</em>.</div></div>`;
+    }
+
+    function renderPreview(rows){
+      previewTbl.innerHTML=''; if(!rows.length) return; const cols=Object.keys(rows[0]);
+      const thead=document.createElement('thead'); const trh=document.createElement('tr'); cols.forEach(c=>{ const th=document.createElement('th'); th.textContent=c; trh.appendChild(th);}); thead.appendChild(trh); previewTbl.appendChild(thead);
+      const tbody=document.createElement('tbody'); rows.forEach(r=>{ const tr=document.createElement('tr'); cols.forEach(c=>{ const td=document.createElement('td'); td.textContent=r[c]??''; tr.appendChild(td);}); tbody.appendChild(tr);}); previewTbl.appendChild(tbody);
+    }
+
+    function populateCategories(rows){
+      const set = new Set(rows.map(r=>r['RCA breakdown']).filter(Boolean));
+      selCategory.innerHTML='';
+      [...set].sort().forEach(cat=>{ const opt=document.createElement('option'); opt.value=cat; opt.textContent=cat; selCategory.appendChild(opt); });
+      // Default pilih Delay In Delivery jika wujud
+      const def='Delay In Delivery'; if(set.has(def)) selCategory.value=def;
+    }
+
+    selCategory.addEventListener('change', renderTopBranches);
+    selTopN.addEventListener('change', renderTopBranches);
+
+    function computeTopBranches(){
+      const cat = selCategory.value;
+      const map = new Map();
+      let totalCat = 0;
+      outputRows.forEach(r=>{
+        if(r['RCA breakdown']===cat){ totalCat++; const dest=r['Destination PPL Controller']||'(Tiada)'; map.set(dest,(map.get(dest)||0)+1); }
+      });
+      const arr = [...map.entries()].map(([name,count])=>({name,count,pct: totalCat? (count/totalCat*100):0})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+      return {rows:arr, cat, totalCat};
+    }
+
+    function renderTopBranches(){
+      if(!outputRows.length){ topWrap.innerHTML=''; return; }
+      const N=parseInt(selTopN.value,10)||10; const {rows,cat,totalCat}=computeTopBranches();
+      const top = rows.slice(0,N);
+      let html = `<div class="hint">Kategori dipilih: <b>${cat}</b>. Jumlah kategori: <b>${totalCat}</b>.</div>`;
+      html += '<table><thead><tr><th>#</th><th>Destination PPL Controller</th><th class="mini">% Share</th><th>Count</th></tr></thead><tbody>';
+      top.forEach((r,idx)=>{
+        html += `<tr><td>${idx+1}</td><td>${r.name}</td><td><div class="bar" style="width:${Math.max(2, r.pct)}%"></div> ${r.pct.toFixed(2)}%</td><td>${r.count}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      topWrap.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
